@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AI RAG Chat System</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f7fb;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 20px auto;
+            display: grid;
+            grid-template-columns: 340px 1fr;
+            gap: 20px;
+            padding: 0 16px;
+        }
+
+        .panel, .chat-panel {
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 0 0 20px 0;
+            font-size: 24px;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 18px;
+        }
+
+        .section {
+            margin-bottom: 24px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        button {
+            background: #1677ff;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #0958d9;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid #d9d9d9;
+            border-radius: 10px;
+            margin-top: 12px;
+        }
+
+        pre {
+            background: #f7f7f7;
+            border-radius: 10px;
+            padding: 12px;
+            min-height: 24px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .chat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-box {
+            height: 520px;
+            overflow-y: auto;
+            background: #fafafa;
+            border: 1px solid #eee;
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .message {
+            margin-bottom: 14px;
+            display: flex;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.assistant {
+            justify-content: flex-start;
+        }
+
+        .bubble {
+            max-width: 75%;
+            padding: 12px 14px;
+            border-radius: 14px;
+            line-height: 1.6;
+            word-break: break-word;
+        }
+
+        .user .bubble {
+            background: #1677ff;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .assistant .bubble {
+            background: #eef3ff;
+            color: #222;
+            border-bottom-left-radius: 4px;
+        }
+
+        .refs {
+            margin: 6px 0 16px 0;
+            padding: 10px 12px;
+            background: #fffdf5;
+            border: 1px solid #f0e6b6;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .refs h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+        }
+
+        .ref-item {
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #ddd;
+        }
+
+        .ref-item:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .chat-input-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .chat-input-row input {
+            margin-top: 0;
+            flex: 1;
+        }
+
+        .hint {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .danger {
+            color: #c62828;
+        }
+
+        .success {
+            color: #2e7d32;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="panel">
+            <h1>AI RAG 系统</h1>
+
+            <div class="section">
+                <h2>1. 上传文档</h2>
+                <input type="file" id="fileInput">
+                <button type="button" onclick="uploadFile()">上传文件</button>
+                <pre id="uploadResult"></pre>
+            </div>
+
+            <div class="section">
+                <h2>2. 构建知识库</h2>
+                <button type="button" onclick="ingestDocs()">开始构建</button>
+                <pre id="ingestResult"></pre>
+            </div>
+
+            <div class="section">
+                <h2>3. 系统说明</h2>
+                <div class="hint">
+                    先上传 txt/pdf，再构建知识库。<br>
+                    构建完成后，在右侧像聊天一样提问。<br>
+                    每轮回答都会展示参考片段。
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-panel">
+            <div class="chat-header">
+                <h1 style="margin:0;">知识库聊天</h1>
+                <button type="button" onclick="clearChat()">清空对话</button>
+            </div>
+
+            <div id="chatBox" class="chat-box">
+                <div class="message assistant">
+                    <div class="bubble">
+                        你好，我是你的本地 RAG 助手。先上传文档并构建知识库，然后就可以开始提问。
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-row">
+                <input type="text" id="questionInput" placeholder="请输入问题，例如：猫喜欢吃什么？" onkeydown="handleEnter(event)">
+                <button type="button" onclick="askWithRag()">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chatHistory = [];
+
+        function appendMessage(role, content) {
+            const chatBox = document.getElementById("chatBox");
+            const wrapper = document.createElement("div");
+            wrapper.className = `message ${role}`;
+
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.textContent = content;
+
+            wrapper.appendChild(bubble);
+            chatBox.appendChild(wrapper);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function appendReferences(references) {
+            const chatBox = document.getElementById("chatBox");
+
+            const refsBox = document.createElement("div");
+            refsBox.className = "refs";
+
+            let html = "<h4>参考片段</h4>";
+
+            if (!references || !references.length) {
+                html += "<div class='ref-item'>没有参考片段</div>";
+            } else {
+                html += references.map(item => `
+                    <div class="ref-item">
+                        <div><strong>文件：</strong>${item.file_name}</div>
+                        <div><strong>分块：</strong>${item.chunk_id}</div>
+                        <div><strong>相似度：</strong>${Number(item.score).toFixed(4)}</div>
+                        <div><strong>内容：</strong>${item.text}</div>
+                    </div>
+                `).join("");
+            }
+
+            refsBox.innerHTML = html;
+            chatBox.appendChild(refsBox);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function handleEnter(event) {
+            if (event.key === "Enter") {
+                askWithRag();
+            }
+        }
+
+        function clearChat() {
+            chatHistory = [];
+            const chatBox = document.getElementById("chatBox");
+            chatBox.innerHTML = `
+                <div class="message assistant">
+                    <div class="bubble">
+                        对话已清空。你可以继续开始新的知识库问答。
+                    </div>
+                </div>
+            `;
+        }
+
+        async function uploadFile() {
+            const fileInput = document.getElementById("fileInput");
+            const resultBox = document.getElementById("uploadResult");
+
+            if (!fileInput.files.length) {
+                resultBox.textContent = "请先选择文件";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            try {
+                resultBox.textContent = "正在上传...";
+                const response = await fetch("/chat/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+                resultBox.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultBox.textContent = "上传失败：" + error;
+            }
+        }
+
+        async function ingestDocs() {
+            const resultBox = document.getElementById("ingestResult");
+
+            try {
+                resultBox.textContent = "正在构建知识库...";
+                const response = await fetch("/chat/ingest", {
+                    method: "POST"
+                });
+
+                const data = await response.json();
+                resultBox.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultBox.textContent = "构建失败：" + error;
+            }
+        }
+
+        async function askWithRag() {
+            const input = document.getElementById("questionInput");
+            const question = input.value.trim();
+
+            if (!question) {
+                return;
+            }
+
+            appendMessage("user", question);
+            input.value = "";
+
+            const sendingHistory = [...chatHistory];
+
+            try {
+                appendMessage("assistant", "正在思考，请稍等...");
+
+                const response = await fetch("/chat/ask", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        history: sendingHistory
+                    })
+                });
+
+                const data = await response.json();
+
+                const chatBox = document.getElementById("chatBox");
+                chatBox.lastChild.remove();
+
+                if (!response.ok) {
+                    appendMessage("assistant", "请求失败：" + JSON.stringify(data));
+                    return;
+                }
+
+                appendMessage("assistant", data.answer || "没有返回答案");
+                appendReferences(data.references || []);
+
+                chatHistory.push({
+                    role: "user",
+                    content: question
+                });
+                chatHistory.push({
+                    role: "assistant",
+                    content: data.answer || ""
+                });
+
+            } catch (error) {
+                const chatBox = document.getElementById("chatBox");
+                chatBox.lastChild.remove();
+                appendMessage("assistant", "问答失败：" + error);
+            }
+        }
+    </script>
+</body>
+</html>
